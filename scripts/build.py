@@ -15,6 +15,7 @@ from pathlib import Path
 USER = "carhensi"
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
+HOMEPAGE = ROOT / "out" / "homepage"   # calm variant without the easter eggs, not committed
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
 REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important}}"
 
@@ -234,7 +235,49 @@ def stars(c):
                    for _ in range(c["nstars"]))
 
 
-def header(theme):
+def git_constellation(c):
+    """Stars joined into a commit graph: main line, a branch, and its merge."""
+    main = [(500, 36), (526, 31), (552, 28), (578, 25), (606, 21)]
+    branch = [(526, 31), (546, 16), (570, 12), (606, 21)]
+    line = lambda pts: "M" + " L".join(f"{x} {y}" for x, y in pts)
+    o = [f'<path d="{line(main)}" fill="none" stroke="{c["star"]}" stroke-width=".7" opacity=".38"/>',
+         f'<path d="{line(branch)}" fill="none" stroke="{c["star"]}" stroke-width=".7" opacity=".38" stroke-dasharray="2 2"/>']
+    for i, (x, y) in enumerate(dict.fromkeys(main + branch)):
+        o.append(f'<circle class="tw" cx="{x}" cy="{y}" r="{1.9 if (x, y) == (606, 21) else 1.4}" fill="{c["star"]}" '
+                 f'style="animation-delay:-{i * .7:.1f}s"/>')
+    return "".join(o)
+
+
+def roof_cat(c, theme, cx, base):
+    """A cat on the ridge, looking at the moon, tail swaying."""
+    f = "#23263a" if theme == "light" else "#04060b"
+    eye = "#f2c86b"
+    return (f'<path class="tail" d="M{cx - 3.4} {base - 1.2} q-6 .5 -5.4 -7.5" fill="none" stroke="{f}" '
+            f'stroke-width="1.5" stroke-linecap="round" style="transform-origin:{cx - 3.4}px {base - 1.2}px"/>'
+            f'<ellipse cx="{cx}" cy="{base - 4.6}" rx="4" ry="4.8" fill="{f}"/>'
+            f'<circle cx="{cx + 2.6}" cy="{base - 10.4}" r="2.9" fill="{f}"/>'
+            f'<path d="M{cx + .6} {base - 12} l.5 -3 l1.9 1.9 Z M{cx + 3.1} {base - 12.7} l1.6 -2.6 l.9 2.8 Z" fill="{f}"/>'
+            f'<circle cx="{cx + 4.1}" cy="{base - 10.9}" r=".55" fill="{eye}"/>')
+
+
+def coder_window(c, x, y):
+    """The one window lit by a monitor instead of a lamp, cursor blinking."""
+    return (f'<circle cx="{x + 2.5}" cy="{y + 2}" r="7" fill="#6fb6ff" opacity=".22"/>'
+            f'<rect x="{x}" y="{y}" width="5" height="4" rx=".6" fill="#8cc8ff" filter="url(#lit)"/>'
+            f'<rect class="cursor" x="{x + 1.2}" y="{y + 1}" width="1" height="2" fill="#ffffff"/>')
+
+
+def antenna(c, theme, x, y):
+    """A little mast on a roof with a blinking LED and Wi-Fi arcs: the ESP32 corner."""
+    f = c["slate"]
+    return (f'<path d="M{x} {y} V{y - 13} M{x - 3} {y - 9} H{x + 3} M{x - 2} {y - 5} H{x + 2}" stroke="{f}" stroke-width=".9"/>'
+            f'<circle class="led" cx="{x}" cy="{y - 14}" r="1.3" fill="#ff4d4d" filter="url(#lit)"/>'
+            + "".join(f'<path class="wave" d="M{x + 3 + i * 2.6} {y - 17 - i * 2} a{4 + i * 3} {4 + i * 3} 0 0 1 0 {6 + i * 4}" '
+                      f'fill="none" stroke="{c["star"]}" stroke-width=".7" style="animation-delay:{i * .4:.1f}s"/>'
+                      for i in range(3)))
+
+
+def header(theme, extras=True):
     c = COL[theme]
     style = (".win{animation:flick 9s steps(1) infinite}"
              "@keyframes flick{0%,100%{opacity:1}40%{opacity:.3}55%{opacity:1}}"
@@ -244,6 +287,10 @@ def header(theme):
              ".shoot{opacity:0;animation:shoot 11s ease-out infinite}"
              "@keyframes shoot{0%,86%{opacity:0;transform:translate(0,0)}88%{opacity:1}"
              "96%,100%{opacity:0;transform:translate(-120px,48px)}}"
+             ".tail{animation:tail 5s ease-in-out infinite}@keyframes tail{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}"
+             ".cursor{animation:cur 1.1s steps(1) infinite}@keyframes cur{0%,100%{opacity:1}50%{opacity:0}}"
+             ".led{animation:led 2.6s steps(1) infinite}@keyframes led{0%,100%{opacity:1}12%{opacity:.15}}"
+             ".wave{opacity:0;animation:wave 2.6s ease-out infinite}@keyframes wave{0%{opacity:.6}70%,100%{opacity:0}}"
              ".cloud{animation:drift 90s linear infinite}@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-60px)}}")
     o = [svg_open(W, H, "Carsten from Melle. Illustration: Melle with St. Petri and St. Matthäus "
                         "among red roofs and trees, the Wiehengebirge and the Diedrichsburg behind.", style),
@@ -267,6 +314,8 @@ def header(theme):
              f'stop-opacity=".55"/><stop offset="1" stop-color="{c["horizon"]}" stop-opacity="0"/></radialGradient>'
              f'<ellipse cx="560" cy="118" rx="360" ry="60" fill="url(#hz-{theme})"/>')
     o.append(stars(c))
+    if extras:
+        o.append(git_constellation(c))
     o.append(f'<g class="shoot"><path d="M780 18 l-26 10" stroke="{c["star"]}" stroke-width="1.4" '
              f'stroke-linecap="round" opacity=".9"/><circle cx="754" cy="28" r="1.3" fill="{c["star"]}"/></g>')
     if True:
@@ -294,6 +343,10 @@ def header(theme):
                               (500, 178, 20, 12, True), (548, 182, 24, 13, False), (602, 180, 20, 12, False),
                               (736, 182, 24, 13, True), (820, 184, 22, 12, False)]:
         o.append(house(c, theme, rnd, x, base, w, h, fachwerk=fw))
+    if extras:
+        o.append(roof_cat(c, theme, 748, 122.4))      # on the ridge of St. Matthäus' nave
+        o.append(coder_window(c, 600.5, 134.5))       # gable of the half-timbered house
+        o.append(antenna(c, theme, 841, 134))
     # the sea of trees in front
     o.append(trees(c, rnd, 180, 194, 46, rmin=9, rmax=15))
     o.append(trees(c, rnd, 200, 214, 36, rmin=12, rmax=19))
@@ -366,6 +419,28 @@ def donate_pill(theme, d):
             f'<text x="{w - 26}" y="38" font-size="18" text-anchor="end" fill="{t["muted"]}">→</text></svg>')
 
 
+def all_projects_banner(theme, n_repos, n_stars):
+    """Full-width link to the repository list, with a row of tiny houses as a nod to the header."""
+    t = THEMES[theme]
+    w, h = 880, 64
+    o = [svg_open(w, h, f"All {n_repos} public projects on GitHub"),
+         f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="14" fill="{t["card"]}" stroke="{t["border"]}"/>',
+         f'<text x="26" y="39" font-size="17" font-weight="650" fill="{t["text"]}">All projects</text>',
+         f'<text x="134" y="39" font-size="14" fill="{t["muted"]}">{n_repos} public repositories · ★ {n_stars}</text>']
+    rnd = random.Random(5)
+    x = 560
+    while x < w - 70:  # little skyline, roofs in the header's red, one lit window each
+        hw, hh = rnd.uniform(12, 18), rnd.uniform(9, 14)
+        base = h - 14
+        o.append(f'<rect x="{x:.1f}" y="{base - hh:.1f}" width="{hw:.1f}" height="{hh:.1f}" fill="{t["border"]}"/>'
+                 f'<path d="M{x - 1:.1f} {base - hh:.1f} L{x + hw / 2:.1f} {base - hh - hw * .55:.1f} '
+                 f'L{x + hw + 1:.1f} {base - hh:.1f} Z" fill="{"#b8503a" if theme == "light" else "#7a3a30"}"/>'
+                 f'<rect x="{x + hw / 2 - 1.3:.1f}" y="{base - hh + 3:.1f}" width="2.6" height="3" fill="#f2c86b"/>')
+        x += hw + rnd.uniform(4, 9)
+    o.append(f'<text x="{w - 26}" y="40" font-size="20" text-anchor="end" fill="{t["muted"]}">→</text></svg>')
+    return "".join(o)
+
+
 def repo_meta(repo):
     r = gh("api", f"repos/{repo}")
     lic = (r.get("license") or {}).get("spdx_id")
@@ -376,10 +451,15 @@ def repo_meta(repo):
 def main():
     ASSETS.mkdir(exist_ok=True)
     metas = [repo_meta(p["repo"]) for p in PROJECTS]
+    repos = [r for r in gh("api", f"users/{USER}/repos", "--paginate") if not r["fork"] and r["name"] not in (USER, ".github")]
+    n_repos, n_stars = len(repos), sum(r["stargazers_count"] for r in repos)
     for theme in THEMES:
         (ASSETS / f"header-{theme}.svg").write_text(header(theme))
+        HOMEPAGE.mkdir(parents=True, exist_ok=True)
+        (HOMEPAGE / f"header-{theme}.svg").write_text(header(theme, extras=False))
         for p, meta in zip(PROJECTS, metas):
             (ASSETS / f'{p["repo"].split("/")[1]}-{theme}.svg').write_text(card(theme, p, meta))
+        (ASSETS / f"all-projects-{theme}.svg").write_text(all_projects_banner(theme, n_repos, n_stars))
         for d in DONATE:
             (ASSETS / f'{d["slug"]}-{theme}.svg').write_text(donate_pill(theme, d))
     print("assets written")
